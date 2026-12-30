@@ -179,6 +179,15 @@ func draw_back(c: CanvasItem) -> void:
 		var mp := Vector2(lerpf(20, W - 20, mk), 70 - sin(mk * PI) * 45)
 		c.draw_circle(mp, 6, Color("#f4f0d0"))
 		c.draw_circle(mp + Vector2(3, -2), 5, (cols[0] as Color))       # månskära
+	draw_flyers(c)
+	var cloud_col := Color("#ffffff").lerp(Color("#6a7080"), gloom()).lerp(Color("#3a3c58"), nt * 0.7)
+	for cl in clouds:
+		_draw_cloud(c, cl, cloud_col)
+
+
+## Flygplanet och fåglarna.
+func draw_flyers(c: CanvasItem) -> void:
+	var nt := night()
 	if not plane.is_empty():
 		var p := Vector2(plane.x, plane.y)
 		c.draw_rect(Rect2(p - Vector2(4, 0), Vector2(9, 2)), Color("#d8dce8"))
@@ -194,9 +203,19 @@ func draw_back(c: CanvasItem) -> void:
 			var wing := Color("#202028") if nt < 0.6 else Color("#606070")
 			c.draw_line(bp + Vector2(-3, -1 if flap else 1), bp, wing)
 			c.draw_line(bp, bp + Vector2(3, -1 if flap else 1), wing)
-	var cloud_col := Color("#ffffff").lerp(Color("#6a7080"), gloom()).lerp(Color("#3a3c58"), nt * 0.7)
-	for cl in clouds:
-		_draw_cloud(c, cl, cloud_col)
+
+
+func is_sun() -> bool:
+	return hour > 5.0 and hour < 21.0
+
+
+## Var solen eller månen står.
+func disc_at() -> Vector2:
+	if is_sun():
+		var day := (hour - 5.0) / 16.0
+		return Vector2(lerpf(-10, W + 10, day), 110 - sin(day * PI) * 92)
+	var mk := fposmod(hour - 21.0, 24.0) / 8.0
+	return Vector2(lerpf(20, W - 20, mk), 70 - sin(mk * PI) * 45)
 
 
 func _draw_cloud(c: CanvasItem, cl: Dictionary, col: Color) -> void:

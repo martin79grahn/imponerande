@@ -8,6 +8,7 @@ const Art := preload("res://art.gd")
 const Game := preload("res://game.gd")
 const SkyScript := preload("res://sky.gd")
 const Rival := preload("res://rival.gd")
+const Gfx := preload("res://gfx.gd")
 
 const W := 320.0
 const H := 180.0
@@ -67,6 +68,10 @@ var sounds := {}
 # bakgrunden och vädret ritas i låg upplösning i egna lager
 var bg_layer: SubViewport
 var fg_layer: SubViewport
+# HÖG grafik: lagren i gfx.gd ligger bakom den här noden, som då bara ritar menyer och text
+var gfx: Gfx
+var high := true
+var cv: CanvasItem = self       # där text och poänglappar ritas just nu
 
 
 func _ready() -> void:
@@ -82,6 +87,24 @@ func _ready() -> void:
 	scale = Vector2(PX, PX)
 	bg_layer = _make_layer(false, _draw_bg)
 	fg_layer = _make_layer(true, _draw_fg)
+	gfx = Gfx.new()
+	gfx.show_behind_parent = true
+	add_child(gfx)
+	gfx.setup(self)
+	_set_graphics(high and not "--lowgfx" in OS.get_cmdline_user_args())
+
+
+## HÖG: allt i gfx.gd. LÅG: de pixliga lagren, som spelet såg ut från början.
+func _set_graphics(on: bool) -> void:
+	high = on
+	gfx.set_high(on)
+	for vp in [bg_layer, fg_layer]:
+		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+
+
+func _toggle_graphics() -> void:
+	_set_graphics(not high)
+	_save()
 
 
 ## Ett lager i låg upplösning: en SubViewport med en nod som ritas av `painter`.
@@ -101,6 +124,7 @@ func _make_layer(transparent: bool, painter: Callable) -> SubViewport:
 
 # ================================================================ sparning
 func _load() -> void:
+	high = not (OS.has_feature("web_android") or OS.has_feature("web_ios"))
 	var cf := ConfigFile.new()
 	if cf.load(SAVE) == OK:
 		if cf.has_section_key("spel", "stjarnor"):
@@ -116,6 +140,7 @@ func _load() -> void:
 		kid = clampi(cf.get_value("spel", "barn", 0), 0, 4)
 		par = clampi(cf.get_value("spel", "foralder", 0), 0, 1)
 		muted = cf.get_value("spel", "tyst", false)
+		high = cf.get_value("spel", "grafik_hog", high)
 		duell_vinster = cf.get_value("duell", "vinster", 0)
 		duell_forluster = cf.get_value("duell", "forluster", 0)
 		film_sett = cf.get_value("duell", "film_sett", false)
@@ -128,6 +153,7 @@ func _save() -> void:
 	cf.set_value("spel", "barn", kid)
 	cf.set_value("spel", "foralder", par)
 	cf.set_value("spel", "tyst", muted)
+	cf.set_value("spel", "grafik_hog", high)
 	cf.set_value("duell", "vinster", duell_vinster)
 	cf.set_value("duell", "forluster", duell_forluster)
 	cf.set_value("duell", "film_sett", film_sett)
@@ -269,6 +295,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			touch_on = not touch_on
 		elif event.physical_keycode == KEY_M:
 			_toggle_sound()
+		elif event.physical_keycode == KEY_G:
+			_toggle_graphics()
 		elif event.physical_keycode == KEY_F11:
 			var w := get_window()
 			w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
@@ -432,10 +460,12 @@ func _physics_process(dt: float) -> void:
 				state = "titel"
 				play("meny")
 	var size := Vector2i((vsize() * PX).round())
-	for vp in [bg_layer, fg_layer]:
-		if vp.size != size:
-			vp.size = size
-		vp.get_child(0).queue_redraw()
+	if not high:
+		for vp in [bg_layer, fg_layer]:
+			if vp.size != size:
+				vp.size = size
+			vp.get_child(0).queue_redraw()
+	gfx.update(dt)
 	queue_redraw()
 
 
@@ -478,6 +508,8 @@ func _title(dt: float) -> void:
 				state = "trickbok"
 			"ljud":
 				_toggle_sound()
+			"grafik":
+				_toggle_graphics()
 			"uppd":
 				UpdateChecker.check(true, true)
 	if pressed.get("paus"):
@@ -517,7 +549,7 @@ func menu_ids() -> Array:
 	var ids := ["spela"]
 	if all_tricks():
 		ids.append("duell")
-	ids.append_array(["bok", "ljud"])
+	ids.append_array(["bok", "ljud", "grafik"])
 	if not OS.has_feature("web"):
 		ids.append("uppd")
 	return ids
@@ -708,13 +740,15 @@ func _finish_duel() -> void:
 func _draw() -> void:
 	var vw := vsize().x
 	var whole := Rect2(Vector2.ZERO, vsize())
-	draw_texture_rect(bg_layer.get_texture(), whole, false)
+	if not high:
+		draw_texture_rect(bg_layer.get_texture(), whole, false)
+		draw_set_transform(Vector2(ox, 0))
+		_figures(self)
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(fg_layer.get_texture(), whole, false)
 	draw_set_transform(Vector2(ox, 0))
-	_figures()
-	draw_set_transform(Vector2.ZERO)
-	draw_texture_rect(fg_layer.get_texture(), whole, false)
-	draw_set_transform(Vector2(ox, 0))
-	_shade()
+	if not high:
+		_shade()
 	match state:
 		"titel": _draw_title()
 		"val": _draw_choose()
@@ -779,29 +813,31 @@ func _shade() -> void:
 
 
 ## Figurerna i full upplösning: föräldern, barnet, grannen och storebror.
-func _figures() -> void:
+func _figures(c: CanvasItem) -> void:
+	cv = c
 	var playing := _playing()
 	var k: Dictionary = Data.KIDS[kid]
 	var b := _bounce()
 	var feet := Vector2(kid_cx(), Game.MAT_Y - b[0] + b[1])
 	if playing and not duel:
 		var pstate: String = game.react
-		var card_at: Vector2 = Art.parent(self, Vector2(ox, 0), Data.PARENTS[par], Vector2(268, 150), pstate, feet + Vector2(0, -20), t, sky.wind)
-		_draw_kid_in_game(k, feet)
+		var card_at: Vector2 = Art.parent(c, Vector2(ox, 0), Data.PARENTS[par], Vector2(268, 150), pstate, feet + Vector2(0, -20), t, sky.wind)
+		_draw_kid_in_game(c, k, feet)
 		if game.card_t > 0.0 and card_at != Vector2.ZERO:
 			_draw_card(card_at, game.card)
 	elif playing:
-		_duel_scene()
-		_draw_kid_in_game(k, feet)
+		_duel_scene(c)
+		_draw_kid_in_game(c, k, feet)
 	elif state == "titel":
 		var face := "oo" if demo_v < 0 else "glad"
-		Art.kid(self, Vector2(ox, 0), k, feet, demo_pose if demo_y > 4 else "huka", 0.0, 1.0, sky.wind, -demo_v / 300.0, t, face)
+		Art.kid(c, Vector2(ox, 0), k, feet, demo_pose if demo_y > 4 else "huka", 0.0, 1.0, sky.wind, -demo_v / 300.0, t, face)
 	elif state == "film":
-		_film_scene(k, feet)
+		_film_scene(c, k, feet)
+	cv = self
 
 
 ## Storebror som dömer och grannen som studsar (trampolinerna och staketet finns i bakgrunden).
-func _duel_scene() -> void:
+func _duel_scene(c: CanvasItem) -> void:
 	var bpose := "armkors"
 	if game.card_t > 0.0 and rival.card_t > 0.0:
 		bpose = "kortB"
@@ -810,23 +846,23 @@ func _duel_scene() -> void:
 	elif rival.card_t > 0.0:
 		bpose = "kortH"
 	var face := "glad" if game.card_t > 0.0 and game.card >= 9 else "rak"
-	Art.kid(self, Vector2(ox, 0), Data.BROR, BROR_AT, bpose, 0.0, 1.0, sky.wind, 0.0, t, face, BROR_SIZE)
+	Art.kid(c, Vector2(ox, 0), Data.BROR, BROR_AT, bpose, 0.0, 1.0, sky.wind, 0.0, t, face, BROR_SIZE)
 	if game.card_t > 0.0:
 		_draw_card(BROR_AT + Vector2(-12, -37) * BROR_SIZE, game.card)
 	if rival.card_t > 0.0:
 		_draw_card(BROR_AT + Vector2(12, -37) * BROR_SIZE, rival.card)
 	var rface := "oo" if rival.phase == "luft" and rival.hojd >= 3 else "flin"
-	Art.kid(self, Vector2(ox, 0), Data.GRANNE, Vector2(RIVAL_X, Game.MAT_Y - rival.y + rival.dip), rival.pose, rival.rot, rival.sx,
+	Art.kid(c, Vector2(ox, 0), Data.GRANNE, Vector2(RIVAL_X, Game.MAT_Y - rival.y + rival.dip), rival.pose, rival.rot, rival.sx,
 		sky.wind, clampf(-rival.vy / 200.0, -1.0, 1.0), t, rface)
 
 
 ## Filmen: barnet studsar, föräldern jublar, grannen kommer in och fnyser, sen storebror.
-func _film_scene(k: Dictionary, feet: Vector2) -> void:
+func _film_scene(c: CanvasItem, k: Dictionary, feet: Vector2) -> void:
 	var pstate := "klappar" if film_t < 4.4 else ("gapar" if film_t > 9.8 and film_t < 12.0 else "tittar")
-	Art.parent(self, Vector2(ox, 0), Data.PARENTS[par], Vector2(268, 150), pstate, feet + Vector2(0, -20), t, sky.wind)
+	Art.parent(c, Vector2(ox, 0), Data.PARENTS[par], Vector2(268, 150), pstate, feet + Vector2(0, -20), t, sky.wind)
 	var kface := "glad" if film_t < 8.4 else "oo"
 	var kpose := "sta" if film_t >= 6.0 and demo_y <= 0.0 else (demo_pose if demo_y > 4 else "huka")
-	Art.kid(self, Vector2(ox, 0), k, feet, kpose, 0.0, 1.0, sky.wind, -demo_v / 300.0 if demo_y > 0.0 else 0.0, t, kface)
+	Art.kid(c, Vector2(ox, 0), k, feet, kpose, 0.0, 1.0, sky.wind, -demo_v / 300.0 if demo_y > 0.0 else 0.0, t, kface)
 	# grannen går in från vänster och ställer sig vid trampolinen
 	if film_t >= 4.4:
 		var gx := lerpf(-ox - 20.0, 92.0, clampf((film_t - 4.4) / 3.0, 0, 1))
@@ -836,18 +872,18 @@ func _film_scene(k: Dictionary, feet: Vector2) -> void:
 			gpose = "upp"           # pekar ut utmaningen
 		var gface := "fnys" if film_t >= 8.4 and film_t < 9.8 else ("flin" if film_t >= 9.8 else "arg")
 		var gfeet := Vector2(gx, 152 - (absf(sin(t * 10.0)) * 1.5 if walking else 0.0))
-		Art.kid(self, Vector2(ox, 0), Data.GRANNE, gfeet, gpose, 0.0, 1.0, sky.wind, 0.0, t, gface)
+		Art.kid(c, Vector2(ox, 0), Data.GRANNE, gfeet, gpose, 0.0, 1.0, sky.wind, 0.0, t, gface)
 		if gface == "fnys":
 			# fnysningen: två små moln från näsan
 			var puff := fmod(film_t - 8.4, 0.7) / 0.7
 			for s in [-1.0, 1.0]:
-				draw_circle(gfeet + Vector2(s * (3 + puff * 8), -23 + puff * 2), 1.5 + puff * 2, Color(1, 1, 1, 1.0 - puff))
+				c.draw_circle(gfeet + Vector2(s * (3 + puff * 8), -23 + puff * 2), 1.5 + puff * 2, Color(1, 1, 1, 1.0 - puff))
 	# storebror kommer släntrande
 	if film_t >= 17.0:
 		var bx := lerpf(-ox - 24.0, 52.0, clampf((film_t - 17.0) / 2.4, 0, 1))
 		var bwalk := film_t < 19.4
 		var bpose := ("ga1" if fmod(t, 0.4) < 0.2 else "ga2") if bwalk else "armkors"
-		Art.kid(self, Vector2(ox, 0), Data.BROR, Vector2(bx, 154), bpose, 0.0, 1.0, sky.wind, 0.0, t, "rak", BROR_SIZE)
+		Art.kid(c, Vector2(ox, 0), Data.BROR, Vector2(bx, 154), bpose, 0.0, 1.0, sky.wind, 0.0, t, "rak", BROR_SIZE)
 
 
 ## Var en figurs mun ungefär sitter i filmen (för pratbubblans svans).
@@ -883,7 +919,7 @@ func say_bubble(s: String, mouth: Vector2, top := -1.0) -> void:
 		text(lines[i], r.position + Vector2(4, 3 + i * 9), Art.INK, 1, 0, false)
 
 
-func _draw_kid_in_game(k: Dictionary, feet: Vector2) -> void:
+func _draw_kid_in_game(c: CanvasItem, k: Dictionary, feet: Vector2) -> void:
 	var g = game
 	var rot: float = g.rot
 	var sx := 1.0
@@ -903,17 +939,17 @@ func _draw_kid_in_game(k: Dictionary, feet: Vector2) -> void:
 	var spot := feet
 	if g.pose == "ligg" or g.pose == "krasch":
 		spot += Vector2(0, 6)
-	Art.kid(self, Vector2(ox, 0), k, spot, g.pose, rot, sx, sky.wind, clampf(-g.vy / 200.0, -1.0, 1.0), t, face)
+	Art.kid(c, Vector2(ox, 0), k, spot, g.pose, rot, sx, sky.wind, clampf(-g.vy / 200.0, -1.0, 1.0), t, face)
 	if g.phase == "krasch":
 		for i in 3:
 			var a := t * 5.0 + i * TAU / 3
-			draw_rect(Rect2(spot + Vector2(cos(a) * 9 - 1, -22 + sin(a) * 3), Vector2(2, 2)), GOLD)
+			c.draw_rect(Rect2(spot + Vector2(cos(a) * 9 - 1, -22 + sin(a) * 3), Vector2(2, 2)), GOLD)
 
 
 func _draw_card(at: Vector2, n: int) -> void:
 	var r := Rect2(at + Vector2(-9, -8), Vector2(18, 14))
-	draw_rect(r.grow(1), Art.INK)
-	draw_rect(r, Color.WHITE)
+	cv.draw_rect(r.grow(1), Art.INK)
+	cv.draw_rect(r, Color.WHITE)
 	text(str(n), r.get_center() + Vector2(0, -3), Color("#d02a2a") if n >= 7 else Color("#141018"), 1, 1, false)
 
 
@@ -998,6 +1034,7 @@ func _draw_title() -> void:
 		text(title[i], Vector2(x0 + i * 18, 14 + wob), GOLD.lerp(Color("#ff8a3a"), (sin(t * 3 + i) + 1) * 0.25), 3, 0, false)
 	text("ETT STUDSANDE TRAMPOLINSPEL", Vector2(160, 42), Color.WHITE, 1, 1)
 	var names := {"spela": "SPELA", "duell": "DUELL!", "bok": "TRICKBOK", "ljud": "LJUD: " + ("AV" if muted else "PÅ"),
+		"grafik": "GRAFIK: " + ("HÖG" if high else "LÅG"),
 		"uppd": "SÖKER..." if UpdateChecker.busy else "UPPDATERA"}
 	var ids := menu_ids()
 	for i in ids.size():
@@ -1147,7 +1184,7 @@ func _glyphs(s: String, at: Vector2, col: Color, scale: int) -> void:
 		var g := font_order.find(s[i])
 		if g < 0 or s[i] == " ":
 			continue
-		draw_texture_rect_region(font, Rect2(at + Vector2(i * 6 * scale, 0), Vector2(6, 8) * scale), Rect2(g * 6, 0, 6, 8), col)
+		cv.draw_texture_rect_region(font, Rect2(at + Vector2(i * 6 * scale, 0), Vector2(6, 8) * scale), Rect2(g * 6, 0, 6, 8), col)
 
 
 func panel(r: Rect2, on := false) -> void:

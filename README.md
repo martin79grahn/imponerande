@@ -49,7 +49,7 @@ Flera olika trick i samma hopp ger kombobonus.
 | Trick (och tillbaka i menyer) | X, Z eller Shift | B eller X | TRICK |
 | Paus | Esc eller P | Start | PAUS |
 
-M stänger av och på ljudet, F11 växlar helskärm och T visar knapparna för pekskärm på datorn. Menyerna går också att trycka eller klicka i.
+M stänger av och på ljudet, G växlar mellan HÖG och LÅG grafik, F11 växlar helskärm och T visar knapparna för pekskärm på datorn. Menyerna går också att trycka eller klicka i.
 
 ## Grafik och ljud
 
@@ -59,6 +59,13 @@ M stänger av och på ljudet, F11 växlar helskärm och T visar knapparna för p
   - Moln driver, fåglar flyger förbi i plogformation, och ibland syns ett flygplan.
   - Vädret är sol, molnigt, regn, snö eller storm, och det kan slå om mitt i en runda.
   - I storm blixtrar och åskar det och regnet faller snett. Barnens hår, flätor, hästsvansar och toppluvor fladdrar, och björken och flaggan slits i vinden.
+- **HÖG grafik** (`gfx.gd` och `shaders/`) är förvald. GRAFIK i startmenyn eller G på tangentbordet växlar till LÅG, som är den pixliga bakgrunden ovan. HÖG har:
+  - **Instanser som GPU:n placerar:** gräs och blommor, björkens löv, ljusslingan, regn, snö, frön och eldflugor.
+  - **PBR-texturer** på panelen, taket, gräset, kullarna och vägen, med snö och väta efter vädret (`tools/make_textures.py`).
+  - **Plan spegling:** en damm i förgrunden speglar trädgården och figurerna, och skälver när någon landar.
+  - **Bloom** från sol, måne, fönster, lampor, billyktor och blixtar.
+  - **Volymetriskt ljus:** solens och månens strålar stegas genom skuggkartan, så att träd och figurer skär av dem. Lampor och billyktor lyser i diset.
+  - **Färggradering** som följer dygnet: morgon, dag, kväll och natt.
 - **Ljudet** är 8-bit och görs av `tools/make_sounds.py`: trampolinens "boing", rumpstuds, trick, krasch, applåder, åska, regn och vind, plus två musikslingor: en lugn och drömsk låt i startmenyn, och i spelet går en egen låt i 80-talets new wave-stil. Barnets röst är talsyntes (espeak-ng) som krossats till 8-bit-ljud.
 - **Egen menymusik:** lägg en MP3 som heter `menymusik.mp3` i spelets användarmapp (på Linux `~/.local/share/godot/app_userdata/Imponerande!/`), så spelas den i startmenyn. Den följer inte med i repot.
 - **Typsnittet** är ett eget pixeltypsnitt med Å, Ä och Ö (`tools/make_font.py`).
@@ -70,8 +77,9 @@ M stänger av och på ljudet, F11 växlar helskärm och T visar knapparna för p
 - `rival.gd`: grannen i duellen, som studsar och gör trick av sig själv.
 - `data.gd`: barnen, föräldrarna, tricken, replikerna och nivåerna.
 - `art.gd`: barnen, föräldrarna, trampolinen och trädgården.
+- `gfx.gd`, `shaders/` och `textures/`: HÖG grafik, alltså lagren, ljuset och färgerna.
 - `sky.gd`: himlen, dygnet, molnen, fåglarna och vädret.
-- `tools/`: verktygen som gör typsnittet och ljuden (Python 3 med Pillow och NumPy).
+- `tools/`: verktygen som gör typsnittet, ljuden och texturerna (Python 3 med Pillow och NumPy).
 - `docs/`: den färdiga webbversionen, som GitHub Pages visar.
 
 ## Bygga

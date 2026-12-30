@@ -320,45 +320,72 @@ static func trampoline(c: CanvasItem, cx: float, y: float, dip: float, dip_x: fl
 
 
 static func garden_back(c: CanvasItem, wind: float, t: float, nt: float) -> void:
-	# kullar långt bort
-	for i in 6:
-		var x := i * 70.0 - 20.0
-		ellipse(c, Vector2(x, 128), 55, 22, Color("#3e8a4a").lerp(Color("#5aa060"), (i % 2) * 0.5), 20)
-	# granar på kullarna
-	for i in 9:
-		var x := 18.0 + i * 37.0
-		spruce(c, Vector2(x, 115), 15.0 + (i * 7) % 9, wind, t + i)
-	# huset: rött med vita knutar, svart tak
-	var hx := 10.0
-	c.draw_rect(Rect2(hx - 1, 94, 70, 57), INK)
-	c.draw_rect(Rect2(hx, 95, 68, 55), Color("#a8231c"))
-	for x in range(int(hx) + 4, int(hx) + 66, 5):
-		c.draw_line(Vector2(x, 96), Vector2(x, 149), Color("#8e1c16"))      # panelen
-	c.draw_rect(Rect2(hx, 95, 4, 55), Color("#f4f0e4"))
-	c.draw_rect(Rect2(hx + 64, 95, 4, 55), Color("#f4f0e4"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(hx - 6, 96), Vector2(hx + 34, 70), Vector2(hx + 74, 96)]), INK)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(hx - 3, 95), Vector2(hx + 34, 72), Vector2(hx + 71, 95)]), Color("#2c2a30"))
-	c.draw_rect(Rect2(hx + 48, 74, 6, 12), Color("#a8231c"))       # skorstenen
-	for wx in [hx + 10, hx + 44]:
+	hills(c, wind, t)
+	house_wall(c)
+	house_roof(c)
+	house_trim(c)
+	birch(c, Vector2(222, 151), 1.0, wind, t)
+	flagpole(c, wind, t)
+	fence(c)
+
+
+## Kullar långt bort, och granarna på dem.
+static func hills(c: CanvasItem, wind: float, t: float, trees := true, x0 := -20.0, x1 := 340.0) -> void:
+	for i in range(floori((x0 + 20.0) / 70.0), ceili((x1 - 50.0) / 70.0) + 1):
+		ellipse(c, Vector2(i * 70.0 - 20.0, 128), 55, 22, Color("#3e8a4a").lerp(Color("#5aa060"), posmod(i, 2) * 0.5), 20)
+	if trees:
+		spruces(c, wind, t, x0, x1)
+
+
+static func spruces(c: CanvasItem, wind: float, t: float, x0 := -20.0, x1 := 340.0) -> void:
+	for i in range(floori((x0 + 20.0) / 37.0), ceili((x1 - 27.0) / 37.0)):
+		spruce(c, Vector2(18.0 + i * 37.0, 115), 15.0 + posmod(i * 7, 9), wind, t + i)
+
+
+const HX := 10.0        # husets vänsterkant
+
+## Huset: rött med vita knutar och svart tak. panels: rita panelens springor (annars gör texturen det).
+static func house_wall(c: CanvasItem, panels := true) -> void:
+	c.draw_rect(Rect2(HX - 1, 94, 70, 57), INK)
+	c.draw_rect(Rect2(HX, 95, 68, 55), Color("#a8231c"))
+	if panels:
+		for x in range(int(HX) + 4, int(HX) + 66, 5):
+			c.draw_line(Vector2(x, 96), Vector2(x, 149), Color("#8e1c16"))
+	c.draw_rect(Rect2(HX, 95, 4, 55), Color("#f4f0e4"))
+	c.draw_rect(Rect2(HX + 64, 95, 4, 55), Color("#f4f0e4"))
+
+
+static func house_roof(c: CanvasItem, col := Color("#2c2a30")) -> void:
+	c.draw_colored_polygon(PackedVector2Array([Vector2(HX - 6, 96), Vector2(HX + 34, 70), Vector2(HX + 74, 96)]), INK)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(HX - 3, 95), Vector2(HX + 34, 72), Vector2(HX + 71, 95)]), col)
+
+
+static func house_trim(c: CanvasItem) -> void:
+	c.draw_rect(Rect2(HX + 48, 74, 6, 12), Color("#a8231c"))       # skorstenen
+	for wx in [HX + 10, HX + 44]:
 		c.draw_rect(Rect2(wx - 1, 104, 16, 14), Color("#f4f0e4"))
 		c.draw_rect(Rect2(wx + 1, 106, 5, 4), Color("#3a5a8a"))
 		c.draw_rect(Rect2(wx + 8, 106, 5, 4), Color("#3a5a8a"))
 		c.draw_rect(Rect2(wx + 1, 111, 5, 5), Color("#3a5a8a"))
 		c.draw_rect(Rect2(wx + 8, 111, 5, 5), Color("#3a5a8a"))
-	c.draw_rect(Rect2(hx + 28, 124, 12, 26), Color("#f4f0e4"))
-	c.draw_rect(Rect2(hx + 30, 126, 8, 24), Color("#2a6a4a"))
-	birch(c, Vector2(222, 151), 1.0, wind, t)
-	# flaggstången med svenska flaggan
+	c.draw_rect(Rect2(HX + 28, 124, 12, 26), Color("#f4f0e4"))
+	c.draw_rect(Rect2(HX + 30, 126, 8, 24), Color("#2a6a4a"))
+
+
+## Flaggstången med svenska flaggan.
+static func flagpole(c: CanvasItem, wind: float, t: float) -> void:
 	var fx := 302.0
 	c.draw_rect(Rect2(fx - 1, 40, 2, 111), Color("#f4f0e4"))
 	c.draw_circle(Vector2(fx, 39), 1.5, Color("#ffd23f"))
 	_flag(c, Vector2(fx, 42), wind, t)
-	# staketet
-	for x in range(80, 320, 7):
+
+
+static func fence(c: CanvasItem, x1 := 320.0) -> void:
+	for x in range(80, int(x1), 7):
 		c.draw_rect(Rect2(x, 128, 4, 23), INK)
 		c.draw_rect(Rect2(x + 1, 129, 2, 21), Color("#f4f0e4"))
-	c.draw_rect(Rect2(78, 134, 242, 2), Color("#d8d4c8"))
-	c.draw_rect(Rect2(78, 143, 242, 2), Color("#d8d4c8"))
+	c.draw_rect(Rect2(78, 134, x1 - 78, 2), Color("#d8d4c8"))
+	c.draw_rect(Rect2(78, 143, x1 - 78, 2), Color("#d8d4c8"))
 
 
 static func _flag(c: CanvasItem, at: Vector2, wind: float, t: float) -> void:
@@ -408,16 +435,16 @@ static func bubble(c: CanvasItem, r: Rect2, tail: Vector2) -> void:
 
 
 ## Staketet mellan trädgårdarna i duellen, från bakre staketet och fram mot oss.
-static func side_fence(c: CanvasItem, x: float) -> void:
-	for i in 7:
-		var k := i / 6.0
-		var px := x - k * 8.0
-		var foot := 151.0 + k * 27.0
+static func side_fence(c: CanvasItem, x: float, depth := 27.0, posts := 7, slant := 8.0) -> void:
+	for i in posts:
+		var k := i / (posts - 1.0)
+		var px := x - k * slant
+		var foot := 151.0 + k * depth
 		var hgt := 23.0 + k * 10.0
 		c.draw_rect(Rect2(px - 2, foot - hgt, 5, hgt), INK)
 		c.draw_rect(Rect2(px - 1, foot - hgt + 1, 3, hgt - 1), Color("#f4f0e4"))
 	for rail in [0.3, 0.7]:
-		c.draw_line(Vector2(x, 151 - 23 * (1 - rail)), Vector2(x - 8, 178 - 33 * (1 - rail)), Color("#d8d4c8"), 2.0)
+		c.draw_line(Vector2(x, 151 - 23 * (1 - rail)), Vector2(x - slant, 151 + depth - 33 * (1 - rail)), Color("#d8d4c8"), 2.0)
 
 
 
@@ -450,10 +477,14 @@ static func spruce(c: CanvasItem, foot: Vector2, h: float, wind: float, t: float
 
 ## En björk: vit stam med svarta fläckar, några grenar och en luftig krona av lövklumpar i flera
 ## gröna toner, som gungar i vinden (mer i toppen än nära stammen).
-static func birch(c: CanvasItem, foot: Vector2, scale: float, wind: float, t: float) -> void:
+static func birch_sway(wind: float, t: float) -> float:
+	return wind * 5.0 + sin(t * (2.0 + absf(wind) * 6.0)) * (0.5 + absf(wind) * 2.5)
+
+
+static func birch(c: CanvasItem, foot: Vector2, scale: float, wind: float, t: float, crown := true) -> void:
 	var h := 100.0 * scale
-	var sway := wind * 5.0 + sin(t * (2.0 + absf(wind) * 6.0)) * (0.5 + absf(wind) * 2.5)
-	var top := foot + Vector2(sway * 0.3, -h)
+	var sway := birch_sway(wind, t)
+	var top := foot + Vector2(sway * 0.3, -h if crown else -h * 0.9)     # löven i HÖG grafik döljer inte toppen helt
 	# stammen smalnar av uppåt
 	var trunk := PackedVector2Array([foot + Vector2(-3.2, 0) * scale, foot + Vector2(3.2, 0) * scale, top + Vector2(0.8, 0), top + Vector2(-0.8, 0)])
 	c.draw_colored_polygon(PackedVector2Array([trunk[0] + Vector2(-1, 0), trunk[1] + Vector2(1, 0), trunk[2] + Vector2(1, 0), trunk[3] + Vector2(-1, 0)]), INK)
@@ -471,6 +502,8 @@ static func birch(c: CanvasItem, foot: Vector2, scale: float, wind: float, t: fl
 		var p := foot.lerp(top, u)
 		var tip := p + Vector2(s * (10 + _hash(k + 3) * 8) * scale + sway * u, -6 * scale)
 		c.draw_line(p, tip, Color("#4a3a30"), 1.0)
+	if not crown:
+		return
 	# kronan: först skuggiga klumpar, sedan mellangröna, sist ljusa där solen tar
 	var ctr := foot + Vector2(0, -h * 0.68)
 	var layers := [[Color("#285e26"), Vector2(1.0, 1.6), 1.0], [Color("#3e8a34"), Vector2.ZERO, 0.9], [Color("#6fb24c"), Vector2(-1.2, -1.4), 0.55]]
@@ -503,19 +536,9 @@ static func duel_back(c: CanvasItem, wind: float, t: float, nt: float, traffic: 
 			c.draw_rect(Rect2(gx, gy, 2, 1), Color(1, 1, 1, 0.6 * (1.0 - nt)))
 	# en ö långt ut
 	ellipse(c, Vector2(40, 101), 18, 3, Color("#4a6a5a").lerp(Color("#1a2a2a"), nt), 20)
-	# kullen med huset
-	ellipse(c, Vector2(250, 116), 92, 30, Color("#4e8a4a"), 40)
-	ellipse(c, Vector2(250, 118), 92, 28, Color("#58984e"), 40)
-	var hp := Vector2(250, 88)
-	c.draw_rect(Rect2(hp + Vector2(-7, -6), Vector2(14, 7)), Color("#f0e6c8"))
-	c.draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -6), hp + Vector2(0, -12), hp + Vector2(9, -6)]), Color("#7a2a22"))
-	c.draw_rect(Rect2(hp + Vector2(-4, -4), Vector2(2, 2)), Color("#ffd870") if nt > 0.3 else Color("#3a5a8a"))
-	c.draw_rect(Rect2(hp + Vector2(2, -4), Vector2(2, 2)), Color("#ffd870") if nt > 0.3 else Color("#3a5a8a"))
-	c.draw_rect(Rect2(hp + Vector2(-1, -3), Vector2(2, 4)), Color("#5a3a2a"))
-	for k in 5:
-		spruce(c, Vector2(214 + k * 9 + _hash(k) * 4, 98 + absf(k - 2) * 1.5), 9.0 + _hash(k + 2) * 5, wind, t + k, 1.0)
-	spruce(c, Vector2(282, 96), 12.0, wind, t + 7)
-	birch(c, Vector2(296, 100), 0.18, wind, t)
+	duel_hill(c)
+	duel_house(c, nt)
+	duel_trees(c, wind, t)
 	# ängen fram till vägen
 	c.draw_rect(Rect2(-200, 113, 720, 7), Color("#5a9a48"))
 	# vägen
@@ -524,16 +547,41 @@ static func duel_back(c: CanvasItem, wind: float, t: float, nt: float, traffic: 
 	c.draw_rect(Rect2(-200, 128, 720, 1), Color("#8a8a90"))
 	for x in range(-200, 520, 14):
 		c.draw_rect(Rect2(x, 124, 7, 1), Color("#e8e4d0"))
-	var lanes := [traffic.filter(func(v): return v.dir > 0), traffic.filter(func(v): return v.dir < 0)]
-	for lane in lanes:
-		for v in lane:
-			_vehicle(c, v, nt)
+	vehicles(c, traffic, nt)
 	# gräset närmast, med tuvor
 	c.draw_rect(Rect2(-200, 129, 720, 22), Color("#4f9a3e"))
 	for k in 30:
 		var gx := -60.0 + _hash(k * 4.1) * 440.0
 		var gy := 131.0 + _hash(k * 6.7) * 18.0
 		c.draw_rect(Rect2(gx, gy, 3, 1), Color("#64b04c"))
+
+
+static func duel_hill(c: CanvasItem) -> void:
+	ellipse(c, Vector2(250, 116), 92, 30, Color("#4e8a4a"), 40)
+	ellipse(c, Vector2(250, 118), 92, 28, Color("#58984e"), 40)
+
+
+static func duel_house(c: CanvasItem, nt: float) -> void:
+	var hp := Vector2(250, 88)
+	c.draw_rect(Rect2(hp + Vector2(-7, -6), Vector2(14, 7)), Color("#f0e6c8"))
+	c.draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -6), hp + Vector2(0, -12), hp + Vector2(9, -6)]), Color("#7a2a22"))
+	c.draw_rect(Rect2(hp + Vector2(-4, -4), Vector2(2, 2)), Color("#ffd870") if nt > 0.3 else Color("#3a5a8a"))
+	c.draw_rect(Rect2(hp + Vector2(2, -4), Vector2(2, 2)), Color("#ffd870") if nt > 0.3 else Color("#3a5a8a"))
+	c.draw_rect(Rect2(hp + Vector2(-1, -3), Vector2(2, 4)), Color("#5a3a2a"))
+
+
+static func duel_trees(c: CanvasItem, wind: float, t: float) -> void:
+	for k in 5:
+		spruce(c, Vector2(214 + k * 9 + _hash(k) * 4, 98 + absf(k - 2) * 1.5), 9.0 + _hash(k + 2) * 5, wind, t + k, 1.0)
+	spruce(c, Vector2(282, 96), 12.0, wind, t + 7)
+	birch(c, Vector2(296, 100), 0.18, wind, t)
+
+
+static func vehicles(c: CanvasItem, traffic: Array, nt: float) -> void:
+	var lanes := [traffic.filter(func(v): return v.dir > 0), traffic.filter(func(v): return v.dir < 0)]
+	for lane in lanes:
+		for v in lane:
+			_vehicle(c, v, nt)
 
 
 ## En bil eller lastbil på vägen. Bilar kör i den bortre filen åt höger, i den närmre åt vänster.
