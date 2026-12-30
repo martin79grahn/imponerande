@@ -191,7 +191,9 @@ func _layer(kind: String, painter: Callable, size := Vector2.ONE) -> Node2D:
 
 func _mirror(painter: Callable) -> Node2D:
 	var l := Node2D.new()
-	l.draw.connect(func() -> void: painter.call(l))
+	l.draw.connect(func() -> void:
+		l.draw_set_transform(Vector2(g.ox, 0))
+		painter.call(l))
 	vps.mirror.add_child(l)
 	return l
 
@@ -440,7 +442,7 @@ func _lay_out() -> void:
 	ray_rect.size = Vector2(vps.rays.size)
 	var kx: float = vps.mirror.size.x / field.x
 	var ky: float = vps.mirror.size.y / ((field.y - SHORE) * SQUASH)
-	vps.mirror.canvas_transform = Transform2D(Vector2(kx, 0), Vector2(0, -ky), Vector2(g.ox * kx, AXIS * ky))
+	vps.mirror.canvas_transform = Transform2D(Vector2(kx, 0), Vector2(0, -ky), Vector2(0, AXIS * ky))
 	for r: ColorRect in [sky_rect, fog, post]:
 		r.size = field
 	var top := 113.0 if duel else 150.0
